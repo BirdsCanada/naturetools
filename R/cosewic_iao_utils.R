@@ -169,6 +169,9 @@ iao_counts <- function(df_sf, record, grid) {
       apply(2, sum)
 
     # Ensure all polygons within grid cells
+    if (length(cell) == 0) {
+      stop("No records within IAO grid", call. = TRUE)
+    }
     outside <- sf::st_distance(df_sf, grid[cell > 0, ]) |>
       apply(2, \(x) {
         x1 <- units::set_units(x, "m", mode = "standard")
