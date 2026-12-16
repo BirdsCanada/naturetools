@@ -1,3 +1,7 @@
+# naturetools 0.0.2
+
+- Add support for polygons to `cosewic_ranges()` and `cosewic_plot()`.
+
 # naturetools 0.0.1
 
 - Initial version. `cosewic_ranges()` and `cosewic_plot()` moved from

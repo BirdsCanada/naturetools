@@ -29,6 +29,11 @@
 #' and spatial objects may not have grids over large areas lacking observations.
 #' See examples.
 #'
+#' Either points or polygons can be use as the initial observations ranges are
+#' calculated from. However, note that if using polygons, the final value for
+#' the Number of records in an IAO grid cell represent the number of polygons,
+#' rather than actual observations.
+#'
 #' Details on how IAO and EOO are calculated and used
 #'
 #' - COSEWIC - [Guidelines for use of the Index of Area of Occupancy in COSEWIC
@@ -39,7 +44,8 @@
 #'   status assessment of Wildlife
 #'   Species](https://cosewic.ca/index.php/en/assessment-process/cosewic-assessment-process-categories-and-guidelines/quantitative-criteria.html)
 #'
-#' @param df_db Either data frame or a connection to database with
+#' @param df_db Either data frame, a spatial data frame (containing all POINTs
+#'   or all (MULTI)POLYGONs), or a connection to database with
 #'   `naturecounts` table.
 #' @param record Character. Name of the column containing record identification.
 #' @param coord_lon Character. Name of the column containing longitude.
@@ -157,6 +163,10 @@
 #'
 #' # r <- cosewic_ranges(auklet)  # Errors
 #' r <- cosewic_ranges(auklet, iao_buffer = 1000)  # No error
+#'
+#' # Calculate ranges on polygons rather than points
+#' r <- cosewic_ranges(colony, record = NULL)
+#'
 #' @export
 
 cosewic_ranges <- function(
@@ -219,13 +229,15 @@ cosewic_ranges <- function(
   )
 
   # Coords
-  if (!all(c(coord_lat, coord_lon) %in% names(df))) {
-    stop(
-      "`coord_lat` and `coord_lon` must be columns in `df_db`",
-      call. = FALSE
-    )
-  } else if (!all(is.numeric(df[[coord_lat]]), is.numeric(df[[coord_lat]]))) {
-    stop("`coord_lat` and `coord_lon` must be numeric", call. = FALSE)
+  if (!inherits(df, "sf")) {
+    if (!all(c(coord_lat, coord_lon) %in% names(df))) {
+      stop(
+        "`coord_lat` and `coord_lon` must be columns in `df_db`",
+        call. = FALSE
+      )
+    } else if (!all(is.numeric(df[[coord_lat]]), is.numeric(df[[coord_lat]]))) {
+      stop("`coord_lat` and `coord_lon` must be numeric", call. = FALSE)
+    }
   }
 
   # Clip
@@ -288,31 +300,33 @@ cosewic_ranges <- function(
 
   # Filter to unique locations?
   if (filter_unique) {
-    warning(
-      "Filtering to unique lat/lon locations (records now equal locations).\n",
-      dplyr::if_else(
-        prop_include != 1,
-        paste0(
-          "This may bias which observations are filtered out with `prop_include = ",
-          prop_include,
-          "`\n"
+    if (inherits(df, "sf")) {
+      warning(
+        "Filtering to unique lat/lon locations is only available for non-spatial data frames",
+        call. = FALSE
+      )
+    } else {
+      warning(
+        "Filtering to unique lat/lon locations (records now equal locations).\n",
+        dplyr::if_else(
+          prop_include != 1,
+          paste0(
+            "This may bias which observations are filtered out with `prop_include = ",
+            prop_include,
+            "`\n"
+          ),
+          ""
         ),
-        ""
-      ),
-      "Only do this if the number of observations is too high to process",
-      call. = FALSE
-    )
+        "Only do this if the number of observations is too high to process",
+        call. = FALSE
+      )
 
-    df <- df %>%
-      dplyr::select(
-        dplyr::all_of(c(group, coord_lon, coord_lat))
-      ) %>%
-      dplyr::distinct() %>%
-      dplyr::mutate(!!record := 1:dplyr::n())
+      df <- df |>
+        dplyr::select(dplyr::all_of(c(group, coord_lon, coord_lat))) |>
+        dplyr::distinct() |>
+        dplyr::mutate(!!record := 1:dplyr::n())
+    }
   }
-
-  # Set units
-  cell_size <- units::as_units(iao_grid_size_km, "km")
 
   df_sf <- prep_spatial(
     df,
@@ -332,8 +346,8 @@ cosewic_ranges <- function(
   # Calculate
   # Use split to maintain lists which keep the spatial aspect, nested not so much
 
-  ranges <- tidyr::nest(df_sf, .by = dplyr::all_of(group)) %>%
-    dplyr::left_join(n, by = group) %>%
+  ranges <- tidyr::nest(df_sf, .by = dplyr::all_of(group)) |>
+    dplyr::left_join(n, by = group) |>
     dplyr::relocate(dplyr::all_of(group), "n_records_total")
 
   if ("iao" %in% which) {
@@ -343,18 +357,18 @@ cosewic_ranges <- function(
         .data[["data"]],
         \(x) {
           cosewic_iao(
-            x,
-            cell_size,
-            record,
-            spatial,
+            df_sf = x,
+            cell_size = iao_grid_size_km,
+            record = record,
+            spatial = spatial,
             buffer = .env$iao_buffer,
             crs = .env$crs,
             grid = iao_grid
           )
         }
       )
-    ) %>%
-      dplyr::select(-"data") %>%
+    ) |>
+      dplyr::select(-"data") |>
       tidyr::unnest("iao")
   }
 
@@ -365,15 +379,15 @@ cosewic_ranges <- function(
         .data[["data"]],
         \(x) cosewic_eoo(x, clip = eoo_clip, spatial)
       )
-    ) %>%
-      dplyr::select(-"data") %>%
+    ) |>
+      dplyr::select(-"data") |>
       tidyr::unnest("eoo")
 
     if ("iao" %in% which) {
       # Check eoo size
-      i <- iao %>%
-        sf::st_drop_geometry() %>%
-        dplyr::select(dplyr::all_of(c(group, "iao"))) %>%
+      i <- iao |>
+        sf::st_drop_geometry() |>
+        dplyr::select(dplyr::all_of(c(group, "iao"))) |>
         dplyr::distinct()
 
       if (any(eoo$eoo < unique(i$iao))) {
@@ -417,7 +431,7 @@ cosewic_ranges <- function(
         iao,
         eoo,
         by = c(group, "n_records_total", "prop_include")
-      ) %>%
+      ) |>
         dplyr::relocate("prop_include", .after = dplyr::last_col())
     } else if ("iao" %in% which) {
       ranges <- iao
@@ -429,7 +443,6 @@ cosewic_ranges <- function(
   ranges
 }
 
-# Faster grids https://github.com/r-spatial/sf/issues/1579
 cosewic_iao <- function(
   df_sf,
   cell_size,
@@ -440,95 +453,34 @@ cosewic_iao <- function(
   grid = NULL
 ) {
   if (is.null(grid)) {
-    grid_ca <- grid_canada(buffer = buffer, crs = crs)
-
-    # Check if all points in grid
-    missing <- !sf::st_within(df_sf, sf::st_union(grid_ca), sparse = FALSE)
-    if (any(missing)) {
-      ids <- df_sf[[record]][which(missing)]
-      message(
-        paste0(
-          "  Some observations not within the limits of Canada and a ",
-          buffer,
-          "km buffer",
-          "\n  Omitting record(s) for IAO calculations: "
-        ),
-        paste0(ids, collapse = ", ")
-      )
-      df_sf <- dplyr::filter(df_sf, !.data[[record]] %in% ids)
-
-      if (nrow(df_sf) == 0) {
-        stop(
-          "No observations remaining. Consider increasing `iao_buffer`",
-          call. = FALSE
-        )
-      }
-    }
-
-    grid_lg <- grid_filter(grid_ca, df_sf, cell_size = cell_size * 5) %>%
-      dplyr::bind_rows()
-
-    grid <- grid_filter(grid_lg, df_sf, cell_size = cell_size) %>%
-      dplyr::bind_rows() %>%
-      dplyr::mutate(grid_id = 1:dplyr::n())
+    grid <- iao_grid(df_sf, record, buffer, crs, cell_size)
   } else {
-    # Prepare custom grid
-    grid <- dplyr::mutate(grid, grid_id = dplyr::row_number())
-    cell_area <- stats::median(sf::st_area(grid))
-
-    # Crop grid to spatial extent of the data, buffered by one cell to prevent
-    # clipping edge records.
-    cell_width <- sqrt(units::drop_units(cell_area))
-    data_extent <- sf::st_bbox(df_sf) + c(-1, -1, 1, 1) * cell_width
-    grid <- sf::st_crop(sf::st_set_agr(grid, "constant"), data_extent)
-
-    # Inform user to catch problems
-    cell_size <- sqrt(units::set_units(cell_area, "km2"))
-    message("User-provided grid has cell size of ", format(cell_size))
+    grid <- custom_grid(df_sf, grid)
   }
 
-  # Assign each record to exactly one cell to break ties where records lie on 
-  # cell boundaries. Allow 1mm differences for rounding errors on edges 
-  cell <- sf::st_nearest_feature(df_sf, grid)
-  dist <- sf::st_distance(df_sf, grid[cell, ], by_element = TRUE) |>
-    units::set_units("m", mode = "standard")
+  counts <- iao_counts(df_sf, record, grid)
 
-  # If any left over, the grid isn't the right size
-  outside <- dist > units::set_units(0.001, "m", mode = "standard")
-  if (any(outside)) {
-    stop(
-      "Some records are not within the IAO grid: ",
-      paste0(df_sf[[record]][outside], collapse = ", "),
-      call. = FALSE
-    )
-  }
-
-  counts <- dplyr::count(
-    data.frame(grid_id = grid$grid_id[cell]),
-    .data$grid_id,
-    name = "n_records"
-  )
-
-  iao_full <- sf::st_drop_geometry(grid) %>%
-    dplyr::select("grid_id") %>%
-    dplyr::left_join(counts, by = "grid_id") %>%
-    dplyr::mutate(n_records = dplyr::coalesce(.data$n_records, 0L)) %>%
+  iao_full <- sf::st_drop_geometry(grid) |>
+    dplyr::select("grid_id") |>
+    dplyr::left_join(counts, by = "grid_id") |>
+    dplyr::mutate(n_records = dplyr::coalesce(.data$n_records, 0L)) |>
     dplyr::as_tibble()
 
-  iao <- iao_full %>%
-    dplyr::filter(.data$n_records > 0) %>%
+  iao <- iao_full |>
+    dplyr::filter(.data$n_records > 0) |>
     dplyr::summarize(
       min_record = min(.data$n_records),
       max_record = max(.data$n_records),
       median_record = stats::median(.data$n_records),
-      grid_size_km = .env$cell_size,
+      grid_size_km = grid$cell_size[1],
       n_occupied = dplyr::n(),
-      iao = .data$n_occupied * .env$cell_size^2
+      iao = .data$n_occupied * .data$grid_size_km^2
     ) |>
     dplyr::mutate(prop_include = .env$df_sf$prop_include[1])
 
   if (spatial) {
-    iao <- dplyr::right_join(grid, iao_full, by = "grid_id") %>%
+    iao <- dplyr::right_join(grid, iao_full, by = "grid_id") |>
+      dplyr::select(-"cell_size") |>
       dplyr::bind_cols(iao)
   }
 
@@ -536,10 +488,11 @@ cosewic_iao <- function(
 }
 
 cosewic_eoo <- function(df_sf, clip, spatial) {
-  eoo <- df_sf %>%
-    sf::st_cast(to = "POINT") %>%
-    sf::st_union() %>%
-    sf::st_convex_hull() %>%
+  # Get initial EOO
+
+  eoo <- df_sf |>
+    sf::st_union() |>
+    sf::st_convex_hull() |>
     sf::st_as_sf()
 
   if (!is.null(clip)) {
@@ -558,7 +511,7 @@ cosewic_eoo <- function(df_sf, clip, spatial) {
     }
   }
 
-  eoo <- eoo %>%
+  eoo <- eoo |>
     dplyr::mutate(
       eoo = sf::st_area(eoo),
       eoo = units::set_units(.data$eoo, "km^2"),
@@ -587,21 +540,37 @@ prep_spatial <- function(
       call. = FALSE
     )
   }
-  if (anyNA(df[coords])) {
-    n <- which(is.na(df[[coords[1]]]) | is.na(df[[coords[2]]]))
-    if (length(n) > 10) {
-      n <- paste0(paste0(n[1:10], collapse = ", "), "...")
-    } else {
-      n <- paste0(n, collapse = ", ")
+
+  if (!inherits(df, "sf")) {
+    if (anyNA(df[coords])) {
+      n <- which(is.na(df[[coords[1]]]) | is.na(df[[coords[2]]]))
+      if (length(n) > 10) {
+        n <- paste0(paste0(n[1:10], collapse = ", "), "...")
+      } else {
+        n <- paste0(n, collapse = ", ")
+      }
+      warning("Removing missing coordinates in rows: ", n, call. = FALSE)
     }
-    warning("Removing missing coordinates in rows: ", n, call. = FALSE)
+
+    df_sf <- df |>
+      tidyr::drop_na(dplyr::all_of(coords)) |>
+      dplyr::select(dplyr::all_of(c(extra, coords))) |>
+      sf::st_as_sf(coords = coords, crs = 4326)
+  } else {
+    if (
+      !all(sf::st_geometry_type(df) %in% c("POLYGON", "MULTIPOLYGON")) &&
+        !all(sf::st_geometry_type(df) %in% "POINT")
+    ) {
+      stop(
+        "If `df_db` is a spatial data frame, it must contain all point features, or all (MULTI)POLYGON features, nothing else and not a mix.",
+        call. = FALSE
+      )
+    }
+    df_sf <- df
   }
 
-  df_sf <- df %>%
-    tidyr::drop_na(dplyr::all_of(coords)) %>%
-    dplyr::select(dplyr::all_of(c(extra, coords))) %>%
-    sf::st_as_sf(coords = coords, crs = 4326) %>%
-    sf::st_transform(crs) %>%
+  df_sf <- df_sf |>
+    sf::st_transform(crs) |>
     sf::st_set_agr("constant")
 
   df_sf <- filter_spatial(df_sf, p)
@@ -611,16 +580,16 @@ prep_spatial <- function(
 
 filter_spatial <- function(df_sf, p) {
   if (p != 1) {
-    center <- df_sf %>%
-      sf::st_union() %>%
-      sf::st_convex_hull() %>%
+    center <- df_sf |>
+      sf::st_union() |>
+      sf::st_convex_hull() |>
       sf::st_centroid()
 
-    df_sf <- df_sf %>%
+    df_sf <- df_sf |>
       dplyr::mutate(
         dist = sf::st_distance(.data$geometry, .env$center)[, 1]
-      ) %>%
-      dplyr::filter(.data$dist <= stats::quantile(.data$dist, .env$p)) %>%
+      ) |>
+      dplyr::filter(.data$dist <= stats::quantile(.data$dist, .env$p)) |>
       dplyr::select(-"dist")
   }
 
@@ -629,89 +598,6 @@ filter_spatial <- function(df_sf, p) {
   df_sf
 }
 
-#' Create grid across Canada
-#'
-#' @param cell_size Numeric. Size of grid (km) to use when creating grid.
-#'   If using this grid as input to `cosewic_ranges()`, should use default
-#'   COSEWIC grid size of 2.
-#' @param buffer Numeric. Extra buffer (km) to add around the outline of Canada
-#'   before calculating grid.
-#' @param crs Character. CRS for the grid to create.
-#'
-#' @return sf data frame with polygon grid
-#' @export
-#'
-#' @examples
-#'
-#' gc <- grid_canada(200)
-#' gc_buff <- grid_canada(200, buffer = 0)
-#'
-#' # Plot to illustrate
-#' library(ggplot2)
-#' ggplot() +
-#'   geom_sf(data = gc) +
-#'   geom_sf(data = map_canada(), fill = NA) +
-#'   labs(caption = "200km buffer")
-#'
-#' ggplot() +
-#'   geom_sf(data = gc_buff) +
-#'   geom_sf(data = map_canada(), fill = NA) +
-#'   labs(caption = "No buffer")
-
-grid_canada <- function(cell_size = 200, buffer = 500, crs = "ESRI:102001") {
-  have_pkg_check("sf")
-
-  map_canada(crs = crs) %>%
-    sf::st_buffer(units::set_units(buffer, "km")) %>%
-    make_grid(cell_size) %>%
-    sf::st_as_sf() %>%
-    dplyr::mutate(grid_ca_id = 1:dplyr::n(), grid_size = .env$cell_size)
-}
-
-
-#' Filter df by a grid and create a smaller grid
-#'
-#' @param grid sf polygon grid
-#' @param df_sf sf data frame
-#' @param cell_size Numeric. Cell size in km
-#'
-#' @examples
-#' # Convert to spatial
-#' bcch_sf <- sf::st_as_sf(naturecounts::bcch, coords = c("longitude", "latitude"), crs = 4326)
-#' grid_filter(grid_canada(), bcch_sf, cell_size = 5)
-#'
-#' @noRd
-grid_filter <- function(grid, df_sf, cell_size, verbose = TRUE) {
-  if (sf::st_crs(grid) != sf::st_crs(df_sf)) {
-    if (verbose) {
-      message("Transforming `df_sf` to CRS of `grid`")
-    }
-    df_sf <- sf::st_transform(df_sf, sf::st_crs(grid))
-  }
-
-  sf::st_filter(grid, df_sf) %>%
-    dplyr::mutate(id = 1:dplyr::n()) %>%
-    split(.$id) %>%
-    purrr::map(~ make_grid(.x, cell_size))
-}
-
-make_grid <- function(df_sf, cell_size) {
-  if (sf::st_crs(df_sf)$units_gdal == "degree") {
-    stop(
-      "Cannot create IAO grids with unprojected (geographic) Coordinate Reference Systems",
-      call. = FALSE
-    )
-  }
-  cell_size <- units::set_units(cell_size, "km")
-  cell_size <- units::set_units(cell_size, "m")
-  cell_size <- as.numeric(cell_size)
-
-  df_sf %>%
-    sf::st_bbox() %>%
-    wk::as_rct() %>%
-    wk::grd(dx = cell_size, dy = cell_size) %>%
-    sf::st_as_sf()
-}
 
 #' Map of Canada
 #'
@@ -738,387 +624,7 @@ map_canada <- function(crs = 3347) {
 
   # TODO: revert to no suppression once sf migration complete
   suppressPackageStartupMessages({
-    rnaturalearth::ne_countries(country = "Canada", returnclass = "sf") %>%
+    rnaturalearth::ne_countries(country = "Canada", returnclass = "sf") |>
       sf::st_transform(crs = crs)
   })
-}
-
-
-#' Plot COSEWIC IAO and EOO
-#'
-#' Creates a plot of COSEWIC ranges for illustration and checking. **Note**: If
-#' using maptiles from OpenStreetMap ("osm", the default) in a public
-#' document/website/etc., you must [attribute
-#' OpenStreetMap](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines).
-#'
-#' @param ranges List. Output of `cosewic_ranges()` with `spatial = TRUE`.
-#' @param points Data frame. Optional raw data points to add to the plot (are
-#'   not filtered, regardless if a `prop_include < 1` was used in
-#'   `cosewic_ranges()`.
-#' @param grid sf data frame. Optional grid over which to summarize IAO values
-#'   (useful for species with many points over a broad distribution).
-#' @param map Character or sf data frame. Underlying base map over which to plot
-#'   the values.. "osm" by default to use OpenStreetMap base maps via
-#'   `ggspatial::annotation_map_tile()`. Can be one of `rosm::osm.types()`, a sf
-#'   polygon base map, or `NULL` for no base map.
-#' @param iao_prop Logical. Whether to show IAO as a proportion for
-#'   easier plotting of multiple groups (allows collecting legends by
-#'   the patchwork package).
-#' @param group Character. Name of the column containing group identification.
-#'   By default this is `species_id` in NatureCounts data.
-#' @param title Character. Optional title to add to the map. Can be a named by
-#'  group vector to supply different titles for different groups.
-#' @param zoomin Numeric. Zoom adjustment for
-#'   `ggspatial::annotation_map_tile()`. Only applies if map defines a map tile
-#'   (e.g., "osm")
-#' @param arrow_location Character. Location for the North arrow, one of 'tr',
-#' 'tl', 'br', or 'bl', for top right, top left, etc. `NULL` omits the arrow.
-#' @param scale_location Character. Location for the map scale, one of 'tr',
-#' 'tl', 'br', or 'bl', for top right, top left, etc. `NULL` omits the scale.
-#' @param tile_alpha Numeric. Transparency of the IAO grid cells.
-#' @param species Deprecated. Use `groups`.
-#'
-#' @inheritParams args
-#'
-#' @return ggplot2 map
-#' @export
-#'
-#' @examplesIf requireNamespace("naturecounts", quietly = TRUE)
-#' r <- cosewic_ranges(naturecounts::bcch)
-#' cosewic_plot(r)
-#' cosewic_plot(r, points = naturecounts::bcch)
-#'
-#' # Only one or the other
-#' cosewic_plot(r, which = "eoo", points = naturecounts::bcch)
-#' cosewic_plot(r, which = "iao")
-#'
-#' # Use a different CRS for the map (only applies if not using map tiles)
-#' cosewic_plot(r, crs = 3347) # No change
-#' cosewic_plot(r, map = map_canada(), crs = 3347)
-#'
-#' # Summarize IAO over larger grid
-#' cosewic_plot(
-#'   r,
-#'   grid = grid_canada(50),
-#'   map = map_canada(),
-#'   title = "Black-capped chickadees"
-#' )
-#'
-#' # Plot multiple groups - separate plots
-#' m <- rbind(naturecounts::bcch, naturecounts::hofi)
-#' r <- cosewic_ranges(m)
-#' p <- cosewic_plot(r)
-#' p[[1]]
-#' p[[2]]
-#'
-#' # Plot multiple groups - Use IAO as a proportion for identical legends
-#' p <- cosewic_plot(
-#'   r,
-#'   iao_prop = TRUE,
-#'   title = c("14280" = "Black-capped chickadees", "20350" = "House Finches")
-#' )
-#'
-#' # Use patchwork to combine into a single figure
-#' if(requireNamespace("patchwork", quietly = TRUE)) {
-#'   library(patchwork)
-#'   wrap_plots(p) +
-#'     plot_layout(guides = "collect")
-#' }
-
-cosewic_plot <- function(
-  ranges,
-  which = c("eoo", "iao"),
-  points = NULL,
-  grid = NULL,
-  map = "osm",
-  iao_prop = FALSE,
-  crs = NULL,
-  group = "species_id",
-  title = "",
-  zoomin = -1,
-  arrow_location = "tr",
-  scale_location = "br",
-  tile_alpha = 0.85,
-  verbose = TRUE,
-  species
-) {
-  if (!missing(species)) {
-    warning(
-      "`species` is deprecated. Please use `group` instead",
-      call. = FALSE
-    )
-    group <- species
-  }
-
-  have_pkg_check(c("sf", "ggplot2", "ggspatial", "prettymapr", "rosm"))
-  which_check(which)
-
-  for (x in which) {
-    sf_check(ranges[[x]], name = "ranges")
-  }
-
-  # Extract ranges
-  if ("iao" %in% which) {
-    ranges[["iao"]] <- dplyr::filter(ranges[["iao"]], .data$n_records > 0)
-  }
-
-  # Check Group Columns
-  cols <- purrr::map(ranges, names) %>% purrr::list_c()
-  if (is.null(group)) {
-    group <- "species_id"
-    ranges$eoo[[group]] <- "PLACEHOLDER"
-    ranges$iao[[group]] <- "PLACEHOLDER"
-  } else if (!group %in% cols) {
-    warning(
-      "Column \"",
-      group,
-      "\" not found in spatial data in `ranges`. ",
-      "Treating data as single group.\n",
-      "Use `group = NULL` to remove this warning or ",
-      "`group = \"COLUMN_NAME\"` to specify the group id column.",
-      call. = FALSE
-    )
-    ranges$eoo[[group]] <- "PLACEHOLDER"
-    ranges$iao[[group]] <- "PLACEHOLDER"
-  }
-
-  sp <- purrr::map(ranges, group) %>%
-    purrr::list_c() %>%
-    unique()
-
-  # Check/set titles
-  if (length(title) > 1 && !all(names(title) %in% sp)) {
-    stop(
-      "`title` must be a named vector matching 'group' ids if providing more than one",
-      call. = FALSE
-    )
-  }
-
-  g <- list()
-
-  if (all(title == "") && sp[1] != "PLACEHOLDER") {
-    title <- stats::setNames(nm = sp)
-  }
-
-  # Split by group (if applicable)
-  if ("eoo" %in% which) {
-    e <- split(ranges[["eoo"]], ranges[["eoo"]][[group]])
-  } else {
-    e <- NA
-  }
-
-  if ("iao" %in% which) {
-    i <- split(ranges[["iao"]], ranges[["iao"]][[group]])
-  } else {
-    i <- NA
-  }
-
-  if (!is.null(points)) {
-    points <- split(points, points[[group]])
-  } else {
-    points <- list(points)
-  }
-
-  # Get correct order of titles for the next section.
-  if (!is.null(names(title))) {
-    if ("eoo" %in% which) {
-      title <- title[names(e)]
-    } else {
-      title <- title[names(i)]
-    }
-  }
-
-  g <- purrr::pmap(
-    list(e, i, points, title),
-    \(e, i, points, title) {
-      cosewic_plot_indiv(
-        e,
-        i,
-        which,
-        points,
-        grid,
-        map,
-        iao_prop,
-        title,
-        crs,
-        zoomin,
-        tile_alpha,
-        arrow_location,
-        scale_location,
-        verbose
-      )
-    }
-  )
-
-  if (length(g) == 1) {
-    g <- g[[1]]
-  }
-  g
-}
-
-
-cosewic_plot_indiv <- function(
-  e,
-  a,
-  which,
-  points,
-  grid,
-  map,
-  iao_prop,
-  title,
-  crs,
-  zoomin,
-  tile_alpha,
-  arrow_location,
-  scale_location,
-  verbose
-) {
-  if ("iao" %in% which) {
-    iao_val <- a$iao[1]
-    size_a <- unique(a$grid_size_km)
-    records <- paste0(
-      a$n_records_total[1],
-      " records (",
-      a$min_record[1],
-      "-",
-      a$max_record[1],
-      " records per ",
-      size_a,
-      "x",
-      size_a,
-      " km grid)\n",
-      a$prop_include[1] * 100,
-      "% of total records"
-    )
-    if (!is.null(grid)) {
-      if (sf::st_crs(a) != sf::st_crs(grid)) {
-        a <- sf::st_transform(a, sf::st_crs(grid))
-        if (verbose) {
-          message("Transforming IAO spatial data to grid CRS for summarizing")
-        }
-      }
-      a <- a %>%
-        sf::st_join(grid, ., left = FALSE) %>% # Inner join
-        dplyr::group_by(.data$grid_ca_id) %>%
-        dplyr::summarize(n_records = sum(.data$n_records))
-      size_p <- grid$grid_size[1]
-      caption <- paste0(
-        records,
-        "\nSummarized to display as ",
-        size_p,
-        "x",
-        size_p,
-        "km grids"
-      )
-    } else {
-      caption <- records
-    }
-
-    if (iao_prop) {
-      a <- dplyr::mutate(
-        a,
-        n_records = .data$n_records / max(.data$n_records, na.rm = TRUE)
-      )
-      leg_title <- "IAO\nProp. records"
-    } else {
-      leg_title <- "IAO\nNo. records"
-    }
-  } else {
-    caption <- paste0(
-      e$n_records_total[1],
-      " records; ",
-      e$prop_include[1] * 100,
-      "% of total records"
-    )
-  }
-
-  if ("iao" %in% which) {
-    caption <- paste0(caption, "\n", paste("IAO:", format(iao_val)))
-  }
-  if ("eoo" %in% which) {
-    caption <- paste0(
-      caption,
-      "\n",
-      paste("EOO:", format(round(e$eoo[1], 2)))
-    )
-  }
-
-  caption <- stringr::str_remove_all(caption, "\\[|\\]|\\^")
-
-  g <- ggplot2::ggplot() +
-    ggplot2::theme_minimal() +
-    ggplot2::theme(plot.caption = ggplot2::element_text(lineheight = 1.25)) +
-    ggplot2::ggtitle(title) +
-    ggplot2::labs(caption = caption)
-
-  if (!is.null(map)) {
-    if (is.character(map) && map %in% rosm::osm.types()) {
-      g <- g + ggspatial::annotation_map_tile(type = map, zoomin = zoomin)
-    } else if (inherits(map, "sf")) {
-      g <- g + ggplot2::geom_sf(data = map, fill = NA)
-    } else {
-      stop(
-        "`map` must either be a polygon shape file or one of ",
-        paste0(rosm::osm.types(), collapse = ","),
-        call. = FALSE
-      )
-    }
-  }
-
-  if (!is.null(arrow_location)) {
-    g <- g +
-      ggspatial::annotation_north_arrow(
-        style = ggspatial::north_arrow_fancy_orienteering,
-        location = arrow_location
-      )
-  }
-  if (!is.null(scale_location)) {
-    g <- g +
-      ggspatial::annotation_scale(style = "ticks", location = scale_location)
-  }
-
-  if ("eoo" %in% which) {
-    g <- g +
-      ggplot2::geom_sf(
-        data = e,
-        ggplot2::aes(colour = "EOO"),
-        fill = NA,
-        size = 1
-      ) +
-      ggplot2::scale_colour_manual(name = "", values = "grey60")
-  }
-
-  if ("iao" %in% which) {
-    g <- g +
-      ggplot2::geom_sf(
-        data = a,
-        alpha = tile_alpha,
-        ggplot2::aes(fill = .data$n_records),
-        colour = NA
-      ) +
-      ggplot2::scale_fill_viridis_c(name = leg_title)
-  }
-
-  if (!is.null(points)) {
-    points <- prep_spatial(
-      points,
-      p = 1,
-      extra = NULL,
-      crs = if (is.null(crs)) sf::st_crs("EPSG:4326") else sf::st_crs(crs),
-      check_projected = FALSE
-    )
-    g <- g + ggplot2::geom_sf(data = points)
-  }
-
-  if (!is.null(crs)) {
-    if (is.character(map) && sf::st_crs(crs) != sf::st_crs("EPSG:3857")) {
-      message(
-        "'crs' is only applicable when not using map tiles. ",
-        "Map tiles always use CRS of EPSG:3857."
-      )
-    }
-    g <- suppressMessages(g + ggplot2::coord_sf(crs = crs))
-  }
-
-  g
 }

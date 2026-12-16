@@ -24,7 +24,8 @@ cosewic_ranges(
 )
 }
 \arguments{
-\item{df_db}{Either data frame or a connection to database with
+\item{df_db}{Either data frame, a spatial data frame (containing all POINTs
+or all (MULTI)POLYGONs), or a connection to database with
 \code{naturecounts} table.}
 
 \item{record}{Character. Name of the column containing record identification.}
@@ -142,6 +143,11 @@ of grids in areas where there are no observations. This means that the plots
 and spatial objects may not have grids over large areas lacking observations.
 See examples.
 
+Either points or polygons can be use as the initial observations ranges are
+calculated from. However, note that if using polygons, the final value for
+the Number of records in an IAO grid cell represent the number of polygons,
+rather than actual observations.
+
 Details on how IAO and EOO are calculated and used
 \itemize{
 \item COSEWIC - \href{https://cosewic.ca/index.php/en/reports/preparing-status-reports/guidelines-index-area-occupancy.html}{Guidelines for use of the Index of Area of Occupancy in COSEWIC Assessments}
@@ -208,5 +214,8 @@ auklet <- data.frame(
 
 # r <- cosewic_ranges(auklet)  # Errors
 r <- cosewic_ranges(auklet, iao_buffer = 1000)  # No error
+
+# Calculate ranges on polygons rather than points
+r <- cosewic_ranges(colony, record = NULL)
 \dontshow{\}) # examplesIf}
 }
