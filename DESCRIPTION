@@ -50,3 +50,4 @@ Remotes:
     ropensci/rnaturalearthhires,
     wranglezone/tibblify
 Config/roxygen2/version: 8.1.1
+LazyData: true

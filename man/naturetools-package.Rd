@@ -20,12 +20,14 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Denis Lepage \email{dlepage@birdscanada.org}
+\strong{Maintainer}: Birds Canada \email{dethier@birdscanada.org}
 
 Authors:
 \itemize{
-  \item Denis Lepage \email{dlepage@birdscanada.org}
-  \item Steffi LaZerte \email{steffi@steffi.ca}
+  \item Birds Canada \email{dethier@birdscanada.org}
+  \item Steffi LaZerte \email{sel@steffilazerte.ca} (\href{https://orcid.org/0000-0002-7690-8360}{ORCID})
+  \item Rory Macklin \email{rmacklin@birdscanada.org}
+  \item Danielle Ethier \email{dethier@birdscanada.org}
 }
 
 }
