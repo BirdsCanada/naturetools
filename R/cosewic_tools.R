@@ -29,6 +29,11 @@
 #' and spatial objects may not have grids over large areas lacking observations.
 #' See examples.
 #'
+#' Either points or polygons can be use as the initial observations ranges are
+#' calculated from. However, note that if using polygons, the final value for
+#' the Number of records in an IAO grid cell represent the number of polygons,
+#' rather than actual observations.
+#'
 #' Details on how IAO and EOO are calculated and used
 #'
 #' - COSEWIC - [Guidelines for use of the Index of Area of Occupancy in COSEWIC
@@ -39,7 +44,8 @@
 #'   status assessment of Wildlife
 #'   Species](https://cosewic.ca/index.php/en/assessment-process/cosewic-assessment-process-categories-and-guidelines/quantitative-criteria.html)
 #'
-#' @param df_db Either data frame or a connection to database with
+#' @param df_db Either data frame, a spatial data frame (containing all POINTs
+#'   or all (MULTI)POLYGONs), or a connection to database with
 #'   `naturecounts` table.
 #' @param record Character. Name of the column containing record identification.
 #' @param coord_lon Character. Name of the column containing longitude.
@@ -159,7 +165,7 @@
 #' r <- cosewic_ranges(auklet, iao_buffer = 1000)  # No error
 #'
 #' # Calculate ranges on polygons rather than points
-#' r <- cosewic_ranges(colony)
+#' r <- cosewic_ranges(colony, record = NULL)
 #'
 #' @export
 
@@ -480,7 +486,6 @@ cosewic_eoo <- function(df_sf, clip, spatial) {
   # Get initial EOO
 
   eoo <- df_sf %>%
-    #sf::st_cast(to = "POINT") %>%
     sf::st_union() %>%
     sf::st_convex_hull() %>%
     sf::st_as_sf()
@@ -702,7 +707,7 @@ map_canada <- function(crs = 3347) {
 #' }
 #'
 #' # Calculate ranges on polygons rather than points
-#' r <- cosewic_ranges(colony)
+#' r <- cosewic_ranges(colony, record = NULL)
 #' p <- cosewic_plot(r, points = colony)
 
 cosewic_plot <- function(

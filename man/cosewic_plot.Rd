@@ -124,7 +124,7 @@ if(requireNamespace("patchwork", quietly = TRUE)) {
 }
 
 # Calculate ranges on polygons rather than points
-r <- cosewic_ranges(colony)
+r <- cosewic_ranges(colony, record = NULL)
 p <- cosewic_plot(r, points = colony)
 \dontshow{\}) # examplesIf}
 }
