@@ -300,27 +300,34 @@ cosewic_ranges <- function(
 
   # Filter to unique locations?
   if (filter_unique) {
-    warning(
-      "Filtering to unique lat/lon locations (records now equal locations).\n",
-      dplyr::if_else(
-        prop_include != 1,
-        paste0(
-          "This may bias which observations are filtered out with `prop_include = ",
-          prop_include,
-          "`\n"
+    if (inherits(df, "sf")) {
+      warning(
+        "Filtering to unique lat/lon locations is only available for non-spatial data frames",
+        call. = FALSE
+      )
+    } else {
+      warning(
+        "Filtering to unique lat/lon locations (records now equal locations).\n",
+        dplyr::if_else(
+          prop_include != 1,
+          paste0(
+            "This may bias which observations are filtered out with `prop_include = ",
+            prop_include,
+            "`\n"
+          ),
+          ""
         ),
-        ""
-      ),
-      "Only do this if the number of observations is too high to process",
-      call. = FALSE
-    )
+        "Only do this if the number of observations is too high to process",
+        call. = FALSE
+      )
 
-    df <- df %>%
-      dplyr::select(
-        dplyr::all_of(c(group, coord_lon, coord_lat))
-      ) %>%
-      dplyr::distinct() %>%
-      dplyr::mutate(!!record := 1:dplyr::n())
+      df <- df %>%
+        dplyr::select(
+          dplyr::all_of(c(group, coord_lon, coord_lat))
+        ) %>%
+        dplyr::distinct() %>%
+        dplyr::mutate(!!record := 1:dplyr::n())
+    }
   }
 
   df_sf <- prep_spatial(
