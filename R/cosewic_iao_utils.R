@@ -165,9 +165,10 @@ iao_counts <- function(df_sf, record, grid) {
   if (all(sf::st_geometry_type(df_sf) %in% c("POLYGON", "MULTIPOLYGON"))) {
     # Assign each observation polygon to a series of grid cell: by intersection
     cell <- sf::st_intersects(df_sf, grid) %>%
-      apply(2, any)
+      apply(2, sum)
+
     # Ensure all polygons within grid cells
-    outside <- sf::st_distance(df_sf, grid[cell, ]) %>%
+    outside <- sf::st_distance(df_sf, grid[cell > 0, ]) %>%
       apply(2, \(x) {
         x1 <- units::set_units(x, "m", mode = "standard")
         x2 <- units::set_units(0.001, "m", mode = "standard")
@@ -193,11 +194,20 @@ iao_counts <- function(df_sf, record, grid) {
   }
 
   # Count the observations per cell
-  counts <- dplyr::count(
-    data.frame(grid_id = grid$grid_id[cell]),
-    .data$grid_id,
-    name = "n_records"
-  )
+  if (all(sf::st_geometry_type(df_sf) %in% c("POLYGON", "MULTIPOLYGON"))) {
+    # Polygons
+    counts <- data.frame(
+      grid_id = grid$grid_id[cell > 0],
+      n_records = cell[cell > 0]
+    )
+  } else {
+    # Points
+    counts <- dplyr::count(
+      data.frame(grid_id = grid$grid_id[cell]),
+      .data$grid_id,
+      name = "n_records"
+    )
+  }
 
   counts
 }
