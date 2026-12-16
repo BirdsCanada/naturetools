@@ -554,7 +554,7 @@ prep_spatial <- function(
   } else {
     if (
       !all(sf::st_geometry_type(df) %in% c("POLYGON", "MULTIPOLYGON")) &&
-        !all(sf::st_geometry_type(df) %in% "POINTS")
+        !all(sf::st_geometry_type(df) %in% "POINT")
     ) {
       stop(
         "If `df_db` is a spatial data frame, it must contain all point features, or all (MULTI)POLYGON features, nothing else and not a mix.",
