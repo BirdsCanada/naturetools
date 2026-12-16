@@ -716,15 +716,24 @@ cosewic_plot <- function(
 
   # Check Group Columns
   cols <- purrr::map(ranges, names) %>% purrr::list_c()
+  if (!is.null(points)) {
+    cols_p <- purrr::map(points, names) %>% purrr::list_c()
+  }
   if (is.null(group)) {
     group <- "species_id"
     ranges$eoo[[group]] <- "PLACEHOLDER"
     ranges$iao[[group]] <- "PLACEHOLDER"
   } else if (!group %in% cols) {
+    if (!is.null(points) && !group %in% cols_p) {
+      msg <- "`ranges` or `points`. "
+    } else {
+      msg <- "`ranges`. "
+    }
     warning(
       "Column \"",
       group,
-      "\" not found in spatial data in `ranges`. ",
+      "\" not found in spatial data in ",
+      msg,
       "Treating data as single group.\n",
       "Use `group = NULL` to remove this warning or ",
       "`group = \"COLUMN_NAME\"` to specify the group id column.",
@@ -732,6 +741,9 @@ cosewic_plot <- function(
     )
     ranges$eoo[[group]] <- "PLACEHOLDER"
     ranges$iao[[group]] <- "PLACEHOLDER"
+    if (!is.null(points)) {
+      points[[group]] <- "PLACEHOLDER"
+    }
   }
 
   sp <- purrr::map(ranges, group) %>%
