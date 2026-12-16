@@ -34,6 +34,7 @@ polygon2 <- matrix(
 
 colony <- sf::st_sf(
   species_id = c("species_a", "species_a"),
+  record_id = c("a1", "a1"),
   site_name = c("Dummy Island", "Dummy Rocks"),
   n_pairs = c(100, 250),
   survey_year = c(2024, 2025),
@@ -44,6 +45,6 @@ colony <- sf::st_sf(
   )
 )
 
-usethis::use_data(colony)
+usethis::use_data(colony, overwrite = TRUE)
 
 #plot(colony, max.plot = 1)
