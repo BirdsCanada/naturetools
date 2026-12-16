@@ -122,5 +122,9 @@ if(requireNamespace("patchwork", quietly = TRUE)) {
   wrap_plots(p) +
     plot_layout(guides = "collect")
 }
+
+# Calculate ranges on polygons rather than points
+r <- cosewic_ranges(colony)
+p <- cosewic_plot(r, points = colony)
 \dontshow{\}) # examplesIf}
 }

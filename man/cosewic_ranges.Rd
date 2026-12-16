@@ -208,5 +208,8 @@ auklet <- data.frame(
 
 # r <- cosewic_ranges(auklet)  # Errors
 r <- cosewic_ranges(auklet, iao_buffer = 1000)  # No error
+
+# Calculate ranges on polygons rather than points
+r <- cosewic_ranges(colony)
 \dontshow{\}) # examplesIf}
 }

@@ -157,6 +157,10 @@
 #'
 #' # r <- cosewic_ranges(auklet)  # Errors
 #' r <- cosewic_ranges(auklet, iao_buffer = 1000)  # No error
+#'
+#' # Calculate ranges on polygons rather than points
+#' r <- cosewic_ranges(colony)
+#'
 #' @export
 
 cosewic_ranges <- function(
@@ -219,13 +223,15 @@ cosewic_ranges <- function(
   )
 
   # Coords
-  if (!all(c(coord_lat, coord_lon) %in% names(df))) {
-    stop(
-      "`coord_lat` and `coord_lon` must be columns in `df_db`",
-      call. = FALSE
-    )
-  } else if (!all(is.numeric(df[[coord_lat]]), is.numeric(df[[coord_lat]]))) {
-    stop("`coord_lat` and `coord_lon` must be numeric", call. = FALSE)
+  if (!inherits(df, "sf")) {
+    if (!all(c(coord_lat, coord_lon) %in% names(df))) {
+      stop(
+        "`coord_lat` and `coord_lon` must be columns in `df_db`",
+        call. = FALSE
+      )
+    } else if (!all(is.numeric(df[[coord_lat]]), is.numeric(df[[coord_lat]]))) {
+      stop("`coord_lat` and `coord_lon` must be numeric", call. = FALSE)
+    }
   }
 
   # Clip
@@ -436,8 +442,7 @@ cosewic_iao <- function(
   grid = NULL
 ) {
   if (is.null(grid)) {
-    grid_ca <- grid_canada(buffer = buffer, crs = crs)
-    grid <- iao_grid(df_sf, record, grid_ca, cell_size)
+    grid <- iao_grid(df_sf, record, buffer, crs, cell_size)
   } else {
     grid <- custom_grid(df_sf, grid)
   }
@@ -464,6 +469,7 @@ cosewic_iao <- function(
 
   if (spatial) {
     iao <- dplyr::right_join(grid, iao_full, by = "grid_id") %>%
+      dplyr::select(-"cell_size") %>%
       dplyr::bind_cols(iao)
   }
 
@@ -471,8 +477,10 @@ cosewic_iao <- function(
 }
 
 cosewic_eoo <- function(df_sf, clip, spatial) {
+  # Get initial EOO
+
   eoo <- df_sf %>%
-    sf::st_cast(to = "POINT") %>%
+    #sf::st_cast(to = "POINT") %>%
     sf::st_union() %>%
     sf::st_convex_hull() %>%
     sf::st_as_sf()
@@ -522,20 +530,36 @@ prep_spatial <- function(
       call. = FALSE
     )
   }
-  if (anyNA(df[coords])) {
-    n <- which(is.na(df[[coords[1]]]) | is.na(df[[coords[2]]]))
-    if (length(n) > 10) {
-      n <- paste0(paste0(n[1:10], collapse = ", "), "...")
-    } else {
-      n <- paste0(n, collapse = ", ")
+
+  if (!inherits(df, "sf")) {
+    if (anyNA(df[coords])) {
+      n <- which(is.na(df[[coords[1]]]) | is.na(df[[coords[2]]]))
+      if (length(n) > 10) {
+        n <- paste0(paste0(n[1:10], collapse = ", "), "...")
+      } else {
+        n <- paste0(n, collapse = ", ")
+      }
+      warning("Removing missing coordinates in rows: ", n, call. = FALSE)
     }
-    warning("Removing missing coordinates in rows: ", n, call. = FALSE)
+
+    df_sf <- df %>%
+      tidyr::drop_na(dplyr::all_of(coords)) %>%
+      dplyr::select(dplyr::all_of(c(extra, coords))) %>%
+      sf::st_as_sf(coords = coords, crs = 4326)
+  } else {
+    if (
+      !all(sf::st_geometry_type(df) %in% c("POLYGON", "MULTIPOLYGON")) &&
+        !all(sf::st_geometry_type(df) %in% "POINTS")
+    ) {
+      stop(
+        "If `df_db` is a spatial data frame, it must contain all point features, or all (MULTI)POLYGON features, nothing else and not a mix.",
+        call. = FALSE
+      )
+    }
+    df_sf <- df
   }
 
-  df_sf <- df %>%
-    tidyr::drop_na(dplyr::all_of(coords)) %>%
-    dplyr::select(dplyr::all_of(c(extra, coords))) %>%
-    sf::st_as_sf(coords = coords, crs = 4326) %>%
+  df_sf <- df_sf %>%
     sf::st_transform(crs) %>%
     sf::st_set_agr("constant")
 
@@ -676,6 +700,10 @@ map_canada <- function(crs = 3347) {
 #'   wrap_plots(p) +
 #'     plot_layout(guides = "collect")
 #' }
+#'
+#' # Calculate ranges on polygons rather than points
+#' r <- cosewic_ranges(colony)
+#' p <- cosewic_plot(r, points = colony)
 
 cosewic_plot <- function(
   ranges,

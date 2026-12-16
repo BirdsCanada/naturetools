@@ -3,17 +3,19 @@
 #' Using an existing grid as a starting point, create a grid filtered to the
 #' spatial area covered.
 #'
-#' @param df_sf Spatial data frame of points.
+#' Note: Faster grids https://github.com/r-spatial/sf/issues/1579
+#'
+#' @param df_sf Spatial data frame of points/polygons.
 #' @param record Character. Name of the column containing record identification.
 #' @param grid Spatial grid as the starting point.
 #' @param cell_size Cell size as a units object. Typically 2x2km or 4km^2
 #'
 #' @returns Fine scale grid with the correct IAO cell size
 #'
-#' @export
-#' @examples
-iao_grid <- function(df_sf, record, grid, cell_size) {
-  # Faster grids https://github.com/r-spatial/sf/issues/1579
+#' @noRd
+
+iao_grid <- function(df_sf, record, buffer, crs, cell_size) {
+  grid <- grid_canada(buffer = buffer, crs = crs)
 
   cell_size <- units::as_units(cell_size, "km")
 
@@ -157,15 +159,31 @@ make_grid <- function(df_sf, cell_size) {
 }
 
 iao_counts <- function(df_sf, record, grid) {
-  cell <- sf::st_nearest_feature(df_sf, grid)
-  # Ensure all points assigned very close grid cell
-  dist <- sf::st_distance(df_sf, grid[cell, ], by_element = TRUE)
+  # Allow 1mm differences for rounding errors on edges
+  fudge_dist <- units::set_units(0.001, "m", mode = "standard")
+
+  if (all(sf::st_geometry_type(df_sf) %in% c("POLYGON", "MULTIPOLYGON"))) {
+    # Assign each observation polygon to a series of grid cell: by intersection
+    cell <- sf::st_intersects(df_sf, grid) %>%
+      apply(2, any)
+    # Ensure all polygons within grid cells
+    outside <- sf::st_distance(df_sf, grid[cell, ]) %>%
+      apply(2, \(x) {
+        x1 <- units::set_units(x, "m", mode = "standard")
+        x2 <- units::set_units(0.001, "m", mode = "standard")
+        all(x1 > fudge_dist)
+      })
+  } else {
+    # Assign each observation point to a grid cell: first nearest cell
+    cell <- sf::st_nearest_feature(df_sf, grid)
+    # Ensure all points assigned very close grid cell
+    dist <- sf::st_distance(df_sf, grid[cell, ], by_element = TRUE)
+    dist <- units::set_units(dist, "m", mode = "standard")
+    outside <- dist > fudge_dist
+  }
 
   # Check if we have any points or polygons far away
   #   If so, grid isn't the right size
-  #   Allow 1mm differences for rounding errors on edges
-  dist <- units::set_units(dist, "m", mode = "standard")
-  outside <- dist > units::set_units(0.001, "m", mode = "standard")
   if (any(outside)) {
     stop(
       "Some records are not within the IAO grid: ",

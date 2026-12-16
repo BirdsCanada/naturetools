@@ -118,7 +118,7 @@ test_that("cosewic_iao()", {
   expect_silent(
     a <- cosewic_iao(
       df,
-      cell_size = units::set_units(2, "km"),
+      cell_size = 2,
       record = "record_id",
       spatial = FALSE,
       crs = 3347
@@ -141,7 +141,7 @@ test_that("cosewic_iao()", {
   expect_silent(
     a <- cosewic_iao(
       df,
-      cell_size = units::set_units(2, "km"),
+      cell_size = 2,
       record = "record_id",
       spatial = TRUE,
       crs = 3347
@@ -158,7 +158,7 @@ test_that("cosewic_iao()", {
   expect_silent(
     a <- cosewic_iao(
       df,
-      cell_size = units::set_units(2, "km"),
+      cell_size = 2,
       record = "record_id",
       spatial = FALSE,
       crs = "ESRI:102001"
@@ -181,7 +181,7 @@ test_that("cosewic_iao()", {
   expect_silent(
     a <- cosewic_iao(
       df,
-      cell_size = units::set_units(2, "km"),
+      cell_size = 2,
       record = "record_id",
       spatial = TRUE,
       crs = "ESRI:102001"
@@ -201,7 +201,7 @@ test_that("cosewic_iao() diff cols", {
   expect_silent(
     a <- cosewic_iao(
       df,
-      cell_size = units::set_units(2, "km"),
+      cell_size = 2,
       record = "rec",
       spatial = FALSE,
       crs = 3347
@@ -224,7 +224,7 @@ test_that("cosewic_iao() diff cols", {
   expect_silent(
     a <- cosewic_iao(
       df,
-      cell_size = units::set_units(2, "km"),
+      cell_size = 2,
       record = "rec",
       spatial = TRUE,
       crs = 3347
@@ -244,7 +244,7 @@ test_that("cosewic_iao() no cols", {
   expect_silent(
     a <- cosewic_iao(
       df,
-      cell_size = units::set_units(2, "km"),
+      cell_size = 2,
       record = "record_id",
       spatial = FALSE,
       crs = 3347
@@ -267,7 +267,7 @@ test_that("cosewic_iao() no cols", {
   expect_silent(
     a <- cosewic_iao(
       df,
-      cell_size = units::set_units(2, "km"),
+      cell_size = 2,
       record = "record_id",
       spatial = TRUE,
       crs = 3347
@@ -331,11 +331,14 @@ test_that("cosewic_iao() custom grid assigns edge records to one cell", {
   expect_equal(sum(a$n_records), nrow(df))
 
   # Records outside the grid
-  df_out <- rbind(df, sf::st_sf(
-    record_id = 5,
-    prop_include = 1,
-    geometry = sf::st_sfc(sf::st_point(c(10000, 10000)), crs = 3347)
-  ))
+  df_out <- rbind(
+    df,
+    sf::st_sf(
+      record_id = 5,
+      prop_include = 1,
+      geometry = sf::st_sfc(sf::st_point(c(10000, 10000)), crs = 3347)
+    )
+  )
   expect_error(
     suppressMessages(cosewic_iao(
       df_out,
