@@ -1,7 +1,7 @@
 have_pkg_check <- function(pkgs) {
   # TODO: remove suppression when rnaturalearth resolved
 
-  failed <- purrr::map_lgl(pkgs, ~ !requireNamespace(.x, quietly = TRUE)) %>%
+  failed <- purrr::map_lgl(pkgs, ~ !requireNamespace(.x, quietly = TRUE)) |>
     suppressPackageStartupMessages()
 
   if (any(failed)) {

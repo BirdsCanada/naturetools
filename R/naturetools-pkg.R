@@ -5,6 +5,5 @@
 #' [naturecounts](https://birdscanada.github.io/naturecounts/) package, which
 #' provides data access, example data sets and tutorials.
 #'
-#' @importFrom magrittr %>%
 #' @importFrom rlang .data .env :=
 "_PACKAGE"

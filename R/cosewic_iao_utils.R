@@ -42,11 +42,11 @@ iao_grid <- function(df_sf, record, buffer, crs, cell_size) {
     }
   }
 
-  grid_lg <- grid_filter(grid, df_sf, cell_size = cell_size * 5) %>%
+  grid_lg <- grid_filter(grid, df_sf, cell_size = cell_size * 5) |>
     dplyr::bind_rows()
 
-  grid <- grid_filter(grid_lg, df_sf, cell_size = cell_size) %>%
-    dplyr::bind_rows() %>%
+  grid <- grid_filter(grid_lg, df_sf, cell_size = cell_size) |>
+    dplyr::bind_rows() |>
     dplyr::mutate(grid_id = 1:dplyr::n(), cell_size = .env$cell_size)
 
   grid
@@ -65,7 +65,7 @@ custom_grid <- function(df_sf, grid) {
   data_extent <- sf::st_bbox(df_sf) + c(-1, -1, 1, 1) * cell_width
   cell_area <- stats::median(sf::st_area(grid))
 
-  grid <- sf::st_crop(sf::st_set_agr(grid, "constant"), data_extent) %>%
+  grid <- sf::st_crop(sf::st_set_agr(grid, "constant"), data_extent) |>
     dplyr::mutate(cell_size = .env$cell_size)
 
   # Inform user in case unexpected
@@ -106,10 +106,10 @@ custom_grid <- function(df_sf, grid) {
 grid_canada <- function(cell_size = 200, buffer = 500, crs = "ESRI:102001") {
   have_pkg_check("sf")
 
-  map_canada(crs = crs) %>%
-    sf::st_buffer(units::set_units(buffer, "km")) %>%
-    make_grid(cell_size) %>%
-    sf::st_as_sf() %>%
+  map_canada(crs = crs) |>
+    sf::st_buffer(units::set_units(buffer, "km")) |>
+    make_grid(cell_size) |>
+    sf::st_as_sf() |>
     dplyr::mutate(grid_ca_id = 1:dplyr::n(), grid_size = .env$cell_size)
 }
 
@@ -134,9 +134,10 @@ grid_filter <- function(grid, df_sf, cell_size, verbose = TRUE) {
     df_sf <- sf::st_transform(df_sf, sf::st_crs(grid))
   }
 
-  sf::st_filter(grid, df_sf) %>%
-    dplyr::mutate(id = 1:dplyr::n()) %>%
-    split(.$id) %>%
+  g <- sf::st_filter(grid, df_sf) |>
+    dplyr::mutate(id = 1:dplyr::n())
+
+  split(g, g$id) |>
     purrr::map(~ make_grid(.x, cell_size))
 }
 
@@ -151,10 +152,10 @@ make_grid <- function(df_sf, cell_size) {
   cell_size <- units::set_units(cell_size, "m")
   cell_size <- as.numeric(cell_size)
 
-  df_sf %>%
-    sf::st_bbox() %>%
-    wk::as_rct() %>%
-    wk::grd(dx = cell_size, dy = cell_size) %>%
+  df_sf |>
+    sf::st_bbox() |>
+    wk::as_rct() |>
+    wk::grd(dx = cell_size, dy = cell_size) |>
     sf::st_as_sf()
 }
 
@@ -164,11 +165,11 @@ iao_counts <- function(df_sf, record, grid) {
 
   if (all(sf::st_geometry_type(df_sf) %in% c("POLYGON", "MULTIPOLYGON"))) {
     # Assign each observation polygon to a series of grid cell: by intersection
-    cell <- sf::st_intersects(df_sf, grid) %>%
+    cell <- sf::st_intersects(df_sf, grid) |>
       apply(2, sum)
 
     # Ensure all polygons within grid cells
-    outside <- sf::st_distance(df_sf, grid[cell > 0, ]) %>%
+    outside <- sf::st_distance(df_sf, grid[cell > 0, ]) |>
       apply(2, \(x) {
         x1 <- units::set_units(x, "m", mode = "standard")
         x2 <- units::set_units(0.001, "m", mode = "standard")

@@ -71,7 +71,7 @@ test_that("cosewic_eoo()", {
 
 test_that("cosewic_eoo() diff cols", {
   # Lambert
-  df <- dplyr::rename(bcch, sp = species_id, rec = record_id) %>%
+  df <- dplyr::rename(bcch, sp = species_id, rec = record_id) |>
     prep_spatial(p = 0.95, extra = "rec", crs = 3347)
   expect_silent(e <- cosewic_eoo(df, spatial = FALSE, clip = NULL))
   expect_s3_class(e, "data.frame")
@@ -83,7 +83,7 @@ test_that("cosewic_eoo() diff cols", {
   expect_equal(nrow(e), 1)
   expect_equal(as.character(sf::st_geometry_type(e)), "POLYGON")
 
-  df <- dplyr::rename(bcch, sp = species_id, rec = record_id) %>%
+  df <- dplyr::rename(bcch, sp = species_id, rec = record_id) |>
     prep_spatial(p = 1, extra = "rec", crs = 3347)
   expect_silent(e <- cosewic_eoo(df, spatial = FALSE, clip = NULL))
   expect_equal(e[["eoo"]], units::set_units(4861.251, "km2"), tolerance = 0.001)
@@ -91,8 +91,8 @@ test_that("cosewic_eoo() diff cols", {
 
 test_that("cosewic_eoo() no cols", {
   # Lambert
-  df <- dplyr::select(bcch, -"species_id") %>%
-    dplyr::mutate(record_id = dplyr::row_number()) %>%
+  df <- dplyr::select(bcch, -"species_id") |>
+    dplyr::mutate(record_id = dplyr::row_number()) |>
     prep_spatial(p = 0.95, crs = 3347)
   expect_silent(e <- cosewic_eoo(df, spatial = FALSE, clip = NULL))
   expect_s3_class(e, "data.frame")
@@ -104,8 +104,8 @@ test_that("cosewic_eoo() no cols", {
   expect_equal(nrow(e), 1)
   expect_equal(as.character(sf::st_geometry_type(e)), "POLYGON")
 
-  df <- dplyr::select(bcch, -"species_id") %>%
-    dplyr::mutate(record_id = dplyr::row_number()) %>%
+  df <- dplyr::select(bcch, -"species_id") |>
+    dplyr::mutate(record_id = dplyr::row_number()) |>
     prep_spatial(p = 1, crs = 3347)
   expect_silent(e <- cosewic_eoo(df, spatial = FALSE, clip = NULL))
   expect_equal(e[["eoo"]], units::set_units(4861.251, "km2"), tolerance = 0.001)
@@ -196,7 +196,7 @@ test_that("cosewic_iao()", {
 
 test_that("cosewic_iao() diff cols", {
   # Lambert
-  df <- dplyr::rename(bcch, sp = species_id, rec = record_id) %>%
+  df <- dplyr::rename(bcch, sp = species_id, rec = record_id) |>
     prep_spatial(p = 1, extra = "rec", crs = 3347)
   expect_silent(
     a <- cosewic_iao(
@@ -238,8 +238,8 @@ test_that("cosewic_iao() diff cols", {
 })
 
 test_that("cosewic_iao() no cols", {
-  df <- dplyr::select(bcch, -"species_id") %>%
-    dplyr::mutate(record_id = dplyr::row_number()) %>%
+  df <- dplyr::select(bcch, -"species_id") |>
+    dplyr::mutate(record_id = dplyr::row_number()) |>
     prep_spatial(p = 1, crs = 3347)
   expect_silent(
     a <- cosewic_iao(
@@ -305,9 +305,9 @@ test_that("cosewic_iao() custom IAO grid", {
 
 test_that("cosewic_iao() custom grid assigns edge records to one cell", {
   # 2x2 grid of 2km cells
-  grid <- sf::st_bbox(c(xmin = 0, ymin = 0, xmax = 4000, ymax = 4000)) %>%
-    sf::st_as_sfc() %>%
-    sf::st_make_grid(cellsize = 2000) %>%
+  grid <- sf::st_bbox(c(xmin = 0, ymin = 0, xmax = 4000, ymax = 4000)) |>
+    sf::st_as_sfc() |>
+    sf::st_make_grid(cellsize = 2000) |>
     sf::st_sf(crs = 3347)
 
   df <- data.frame(
@@ -315,7 +315,7 @@ test_that("cosewic_iao() custom grid assigns edge records to one cell", {
     x = c(1000, 2000, 2000, 4000), # inside, shared edge, corner, outer edge
     y = c(1000, 1000, 2000, 3000),
     prop_include = 1
-  ) %>%
+  ) |>
     sf::st_as_sf(coords = c("x", "y"), crs = 3347)
 
   expect_message(
@@ -541,7 +541,7 @@ test_that("cosewic_ranges() no cols", {
   expect_warning(
     r <- cosewic_ranges(b, crs = 3347),
     "Column \"species_id\""
-  ) %>%
+  ) |>
     expect_warning("Column \"record_id\"")
   expect_silent(
     r <- cosewic_ranges(b, record = NULL, group = NULL, crs = 3347)
@@ -683,7 +683,7 @@ test_that("cosewic_ranges() filter_unique", {
 
 
 test_that("cosewic_ranges() eoo clip", {
-  ON <- rnaturalearth::ne_states("Canada") %>%
+  ON <- rnaturalearth::ne_states("Canada") |>
     dplyr::filter(postal == "ON")
   mult <- rbind(bcch, hofi)
 

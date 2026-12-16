@@ -321,11 +321,9 @@ cosewic_ranges <- function(
         call. = FALSE
       )
 
-      df <- df %>%
-        dplyr::select(
-          dplyr::all_of(c(group, coord_lon, coord_lat))
-        ) %>%
-        dplyr::distinct() %>%
+      df <- df |>
+        dplyr::select(dplyr::all_of(c(group, coord_lon, coord_lat))) |>
+        dplyr::distinct() |>
         dplyr::mutate(!!record := 1:dplyr::n())
     }
   }
@@ -348,8 +346,8 @@ cosewic_ranges <- function(
   # Calculate
   # Use split to maintain lists which keep the spatial aspect, nested not so much
 
-  ranges <- tidyr::nest(df_sf, .by = dplyr::all_of(group)) %>%
-    dplyr::left_join(n, by = group) %>%
+  ranges <- tidyr::nest(df_sf, .by = dplyr::all_of(group)) |>
+    dplyr::left_join(n, by = group) |>
     dplyr::relocate(dplyr::all_of(group), "n_records_total")
 
   if ("iao" %in% which) {
@@ -369,8 +367,8 @@ cosewic_ranges <- function(
           )
         }
       )
-    ) %>%
-      dplyr::select(-"data") %>%
+    ) |>
+      dplyr::select(-"data") |>
       tidyr::unnest("iao")
   }
 
@@ -381,15 +379,15 @@ cosewic_ranges <- function(
         .data[["data"]],
         \(x) cosewic_eoo(x, clip = eoo_clip, spatial)
       )
-    ) %>%
-      dplyr::select(-"data") %>%
+    ) |>
+      dplyr::select(-"data") |>
       tidyr::unnest("eoo")
 
     if ("iao" %in% which) {
       # Check eoo size
-      i <- iao %>%
-        sf::st_drop_geometry() %>%
-        dplyr::select(dplyr::all_of(c(group, "iao"))) %>%
+      i <- iao |>
+        sf::st_drop_geometry() |>
+        dplyr::select(dplyr::all_of(c(group, "iao"))) |>
         dplyr::distinct()
 
       if (any(eoo$eoo < unique(i$iao))) {
@@ -433,7 +431,7 @@ cosewic_ranges <- function(
         iao,
         eoo,
         by = c(group, "n_records_total", "prop_include")
-      ) %>%
+      ) |>
         dplyr::relocate("prop_include", .after = dplyr::last_col())
     } else if ("iao" %in% which) {
       ranges <- iao
@@ -462,14 +460,14 @@ cosewic_iao <- function(
 
   counts <- iao_counts(df_sf, record, grid)
 
-  iao_full <- sf::st_drop_geometry(grid) %>%
-    dplyr::select("grid_id") %>%
-    dplyr::left_join(counts, by = "grid_id") %>%
-    dplyr::mutate(n_records = dplyr::coalesce(.data$n_records, 0L)) %>%
+  iao_full <- sf::st_drop_geometry(grid) |>
+    dplyr::select("grid_id") |>
+    dplyr::left_join(counts, by = "grid_id") |>
+    dplyr::mutate(n_records = dplyr::coalesce(.data$n_records, 0L)) |>
     dplyr::as_tibble()
 
-  iao <- iao_full %>%
-    dplyr::filter(.data$n_records > 0) %>%
+  iao <- iao_full |>
+    dplyr::filter(.data$n_records > 0) |>
     dplyr::summarize(
       min_record = min(.data$n_records),
       max_record = max(.data$n_records),
@@ -481,8 +479,8 @@ cosewic_iao <- function(
     dplyr::mutate(prop_include = .env$df_sf$prop_include[1])
 
   if (spatial) {
-    iao <- dplyr::right_join(grid, iao_full, by = "grid_id") %>%
-      dplyr::select(-"cell_size") %>%
+    iao <- dplyr::right_join(grid, iao_full, by = "grid_id") |>
+      dplyr::select(-"cell_size") |>
       dplyr::bind_cols(iao)
   }
 
@@ -492,9 +490,9 @@ cosewic_iao <- function(
 cosewic_eoo <- function(df_sf, clip, spatial) {
   # Get initial EOO
 
-  eoo <- df_sf %>%
-    sf::st_union() %>%
-    sf::st_convex_hull() %>%
+  eoo <- df_sf |>
+    sf::st_union() |>
+    sf::st_convex_hull() |>
     sf::st_as_sf()
 
   if (!is.null(clip)) {
@@ -513,7 +511,7 @@ cosewic_eoo <- function(df_sf, clip, spatial) {
     }
   }
 
-  eoo <- eoo %>%
+  eoo <- eoo |>
     dplyr::mutate(
       eoo = sf::st_area(eoo),
       eoo = units::set_units(.data$eoo, "km^2"),
@@ -554,9 +552,9 @@ prep_spatial <- function(
       warning("Removing missing coordinates in rows: ", n, call. = FALSE)
     }
 
-    df_sf <- df %>%
-      tidyr::drop_na(dplyr::all_of(coords)) %>%
-      dplyr::select(dplyr::all_of(c(extra, coords))) %>%
+    df_sf <- df |>
+      tidyr::drop_na(dplyr::all_of(coords)) |>
+      dplyr::select(dplyr::all_of(c(extra, coords))) |>
       sf::st_as_sf(coords = coords, crs = 4326)
   } else {
     if (
@@ -571,8 +569,8 @@ prep_spatial <- function(
     df_sf <- df
   }
 
-  df_sf <- df_sf %>%
-    sf::st_transform(crs) %>%
+  df_sf <- df_sf |>
+    sf::st_transform(crs) |>
     sf::st_set_agr("constant")
 
   df_sf <- filter_spatial(df_sf, p)
@@ -582,16 +580,16 @@ prep_spatial <- function(
 
 filter_spatial <- function(df_sf, p) {
   if (p != 1) {
-    center <- df_sf %>%
-      sf::st_union() %>%
-      sf::st_convex_hull() %>%
+    center <- df_sf |>
+      sf::st_union() |>
+      sf::st_convex_hull() |>
       sf::st_centroid()
 
-    df_sf <- df_sf %>%
+    df_sf <- df_sf |>
       dplyr::mutate(
         dist = sf::st_distance(.data$geometry, .env$center)[, 1]
-      ) %>%
-      dplyr::filter(.data$dist <= stats::quantile(.data$dist, .env$p)) %>%
+      ) |>
+      dplyr::filter(.data$dist <= stats::quantile(.data$dist, .env$p)) |>
       dplyr::select(-"dist")
   }
 
@@ -626,7 +624,7 @@ map_canada <- function(crs = 3347) {
 
   # TODO: revert to no suppression once sf migration complete
   suppressPackageStartupMessages({
-    rnaturalearth::ne_countries(country = "Canada", returnclass = "sf") %>%
+    rnaturalearth::ne_countries(country = "Canada", returnclass = "sf") |>
       sf::st_transform(crs = crs)
   })
 }

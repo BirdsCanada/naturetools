@@ -121,9 +121,9 @@ cosewic_plot <- function(
   }
 
   # Check Group Columns
-  cols <- purrr::map(ranges, names) %>% purrr::list_c()
+  cols <- purrr::map(ranges, names) |> purrr::list_c()
   if (!is.null(points)) {
-    cols_p <- purrr::map(points, names) %>% purrr::list_c()
+    cols_p <- purrr::map(points, names) |> purrr::list_c()
   }
   if (is.null(group)) {
     group <- "species_id"
@@ -152,8 +152,8 @@ cosewic_plot <- function(
     }
   }
 
-  sp <- purrr::map(ranges, group) %>%
-    purrr::list_c() %>%
+  sp <- purrr::map(ranges, group) |>
+    purrr::list_c() |>
     unique()
 
   # Check/set titles
@@ -267,9 +267,8 @@ cosewic_plot_indiv <- function(
           message("Transforming IAO spatial data to grid CRS for summarizing")
         }
       }
-      a <- a %>%
-        sf::st_join(grid, ., left = FALSE) %>% # Inner join
-        dplyr::group_by(.data$grid_ca_id) %>%
+      a <- sf::st_join(grid, a, left = FALSE) |> # Inner join
+        dplyr::group_by(.data$grid_ca_id) |>
         dplyr::summarize(n_records = sum(.data$n_records))
       size_p <- grid$grid_size[1]
       caption <- paste0(
