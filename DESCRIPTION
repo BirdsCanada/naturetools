@@ -1,7 +1,7 @@
 Package: naturetools
 Type: Package
 Title: Extra tools for working with NatureCounts and other observations-based data sets
-Version: 0.0.1
+Version: 0.0.2
 Authors@R: c(
     person("Birds Canada", role = c("aut", "cre"), email = "dethier@birdscanada.org"),
     person("Steffi", "LaZerte", email = "sel@steffilazerte.ca", role = c("aut"), comment = c(ORCID = "0000-0002-7690-8360")),
