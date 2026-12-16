@@ -668,6 +668,17 @@ test_that("cosewic_ranges() filter_unique", {
   )
   expect_true(r1$eoo == r2$eoo)
   expect_true(r1$iao == r2$iao)
+
+  expect_warning(
+    cosewic_ranges(
+      colony,
+      prop_include = 0.95,
+      filter_unique = TRUE,
+      spatial = FALSE,
+      crs = 3347
+    ),
+    "only available for non-spatial data frames"
+  )
 })
 
 
@@ -721,7 +732,7 @@ test_that("cosewic_ranges() custom IAO grid", {
   )
 })
 
-test_that("cosewic_ranges() warns and removes missing coordinages", {
+test_that("cosewic_ranges() warns and removes missing coordinates", {
   # Expect message about change in defaults
   b <- bcch
   b$latitude[1] <- NA
