@@ -7,7 +7,7 @@
 \format{
 \subsection{\code{colony}}{
 
-A spatial data frame with 2 rows and 4 columns:
+A spatial data frame with 2 rows and 6 columns:
 \describe{
 \item{species_id}{Dummy species id}
 \item{record_id}{Dummy record id}

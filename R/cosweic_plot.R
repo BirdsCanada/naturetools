@@ -6,9 +6,10 @@
 #' OpenStreetMap](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines).
 #'
 #' @param ranges List. Output of `cosewic_ranges()` with `spatial = TRUE`.
-#' @param points Data frame. Optional raw data points to add to the plot (are
-#'   not filtered, regardless if a `prop_include < 1` was used in
-#'   `cosewic_ranges()`.
+#' @param points Data frame, a spatial data frame (containing all POINTs or all
+#'   (MULTI)POLYGONs), or a connection to database with `naturecounts` table.
+#'   Optional raw data to add to the plot (not filtered, regardless if a
+#'   `prop_include < 1` was used in `cosewic_ranges()`.
 #' @param grid sf data frame. Optional grid over which to summarize IAO values
 #'   (useful for species with many points over a broad distribution).
 #' @param map Character or sf data frame. Underlying base map over which to plot
