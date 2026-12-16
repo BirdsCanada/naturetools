@@ -126,9 +126,12 @@ cosewic_plot <- function(
     cols_p <- purrr::map(points, names) |> purrr::list_c()
   }
   if (is.null(group)) {
-    group <- "species_id"
+    group <- "PLACEHOLDER"
     ranges$eoo[[group]] <- "PLACEHOLDER"
     ranges$iao[[group]] <- "PLACEHOLDER"
+    if (!is.null(points)) {
+      points[[group]] <- "PLACEHOLDER"
+    }
   } else if (!group %in% cols) {
     if (!is.null(points) && !group %in% cols_p) {
       msg <- "`ranges` or `points`. "

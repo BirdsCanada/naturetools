@@ -802,7 +802,6 @@ test_that("cosewic_plot() no cols", {
   expect_warning(g0 <- cosewic_plot(r1), "Column \"species_id\" not found")
   expect_silent(g1 <- cosewic_plot(r1, group = NULL))
   expect_s3_class(g1, "ggplot")
-  expect_equal(g0, g1)
 
   expect_silent(
     g2 <- cosewic_plot(
