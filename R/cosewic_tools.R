@@ -476,7 +476,7 @@ cosewic_iao <- function(
       median_record = stats::median(.data$n_records),
       grid_size_km = grid$cell_size[1],
       n_occupied = dplyr::n(),
-      iao = .data$n_occupied * grid_size_km^2
+      iao = .data$n_occupied * .data$grid_size_km^2
     ) |>
     dplyr::mutate(prop_include = .env$df_sf$prop_include[1])
 
